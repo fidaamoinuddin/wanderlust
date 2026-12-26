@@ -1,0 +1,11 @@
+import http from 'node:http';
+import {readFile,stat} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {spawn} from 'node:child_process';
+const root=fileURLToPath(new URL('./dist/',import.meta.url));
+const port=5182;
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'};
+const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');const relative=decodeURIComponent(url.pathname).replace(/^\/+/, '');let file=path.resolve(root,relative||'index.html');if(file!==path.resolve(root)&&!file.startsWith(path.resolve(root)+path.sep)){res.writeHead(403);return res.end('Forbidden')};try{if(!(await stat(file)).isFile())file=path.join(root,'index.html')}catch{if(path.extname(file)){res.writeHead(404);return res.end('Not found')}file=path.join(root,'index.html')};const body=await readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff'});res.end(body)}catch{res.writeHead(500);res.end('Unable to serve the built project. Run npm run build.')}});
+server.on('error',e=>{console.error('Cannot start server:',e.message);process.exit(1)});
+server.listen(port,'127.0.0.1',()=>{const url='http://127.0.0.1:'+port;console.log('READY: '+url+'\nKeep this terminal open. Press Ctrl+C to stop.');if(process.argv.includes('--open')){const cmd=process.platform==='win32'?'cmd':process.platform==='darwin'?'open':'xdg-open';const args=process.platform==='win32'?['/c','start','',url]:[url];const child=spawn(cmd,args,{detached:true,stdio:'ignore'});child.on('error',()=>{});child.unref()}});
